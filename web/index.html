@@ -146,6 +146,19 @@ const isTyping = (e) => { const t = e.target; return t && (t.tagName === "INPUT"
 let doc, building, kit, mod, walker;
 let visitor = {x: 0, z: 0, yaw: -Math.PI / 2, pitch: 0.05};
 let facingNow = null, hallNow = null, openId = null, hintUntil = 0;
+let arrived = false;  // true once the visitor is in: what a link opened on the way in is not their doing
+
+/* ------------------------------------------------------------ milestones */
+// Each is announced as an "arcade:reached" event, which only a host page that counts play listens for.
+function reached(id) {
+  try { window.dispatchEvent(new CustomEvent("arcade:reached", {detail: id})); } catch (e) { /* never into the visit */ }
+}
+// Walking (or jumping) out of one place into a hall; the newest year's hall is the far end.
+function hallReached(from, to, halls) {
+  if (!from || to.id === "lobby") return;
+  reached("entered-a-hall");
+  if (to === halls[halls.length - 1]) reached("reached-newest-hall");
+}
 const cam = {yaw: visitor.yaw, pitch: visitor.pitch, dist: 0.05, tx: 0, ty: EYE_Y, tz: 0};
 
 /* ---------------------------------------------------------- wasm handoff */
@@ -195,6 +208,7 @@ function openPanel(ex) {
   panel.querySelector(".links").innerHTML = (e.links || [])
     .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("");
   panel.hidden = false;
+  if (arrived) reached("read-a-placard");
 }
 function closePanel() { openId = null; $("panel").hidden = true; }
 $("panel").querySelector(".close").addEventListener("click", () => { closePanel(); $("view").focus({preventScroll: true}); });
@@ -238,7 +252,7 @@ function renderResults(q) {
     const li = document.createElement("li"), b = document.createElement("button");
     b.type = "button";
     b.innerHTML = `<span>${esc(it.label)}</span><span class="sub">${esc(it.sub)}</span>`;
-    b.addEventListener("click", () => { closeDirectory(); it.go(); });
+    b.addEventListener("click", () => { closeDirectory(); it.go(); reached("used-directory"); });
     li.appendChild(b); list.appendChild(li);
   }
   if (!items.length) list.innerHTML = `<li class="sub" style="padding:8px 10px">Nothing matches “${esc(q)}”.</li>`;
@@ -347,7 +361,7 @@ function frame(t, now, dt) {
   Object.assign(cam, MuseumWalk.lookAt(visitor, EYE_Y));
 
   const hall = MuseumLayout.hallAt(building.halls, visitor.x, visitor.z);
-  if (hall && hall !== hallNow) { hallNow = hall; showWhere(hall); }
+  if (hall && hall !== hallNow) { hallReached(hallNow, hall, building.halls); hallNow = hall; showWhere(hall); }
   const f = MuseumWalk.facing(visitor, building.exhibits);
   facingNow = f ? f.thing : null;
 
@@ -439,6 +453,7 @@ async function start() {
   mod._mu_set_cull_distance(70);
   sendRows("_mu_set_static", building.rows, MuseumLayout.ROW_STRIDE);
   startAt();
+  arrived = true;
   hintUntil = performance.now() + 9000;
   showWhere(building.halls[0]);
   window.__museum = {get visitor() { return visitor; }, building, goToHall, goToExhibit, get facing() { return facingNow && facingNow.id; }};

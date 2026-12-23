@@ -100,6 +100,7 @@ MIT (see [LICENSE](LICENSE)). The Strata web kit in `scene/strata-kit/` is MIT t
 ```sh
 python3 -m unittest discover -s tests     # builder
 node tests/layout_test.js                 # layout and walking
+node tests/reached_test.js                # the play milestones
 scene/build.sh                            # emsdk 6.0.11 active; rebuilds web/museum-scene.{js,wasm}
 ```
 
